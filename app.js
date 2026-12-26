@@ -39,14 +39,14 @@ function chart(from, to, H, line) {
   if (!pts.length) return '<p class="t15">이 기간에는 몸무게 기록이 없어요</p>';
   var hi = Math.max.apply(null, pts.map(function (p) { return p.v; }).concat(TARGET + 1)) + .4, lo = Math.min.apply(null, pts.map(function (p) { return p.v; }).concat(TARGET - BAND)) - .3;
   var X = function (d) { return 28 + Calc.diff(from, d) * 300 / n; }, Y = function (v) { return 6 + (hi - v) * (H - 30) / (hi - lo); };
-  var s = '<rect x="28" y="' + Y(TARGET + BAND) + '" width="300" height="' + (Y(TARGET - BAND) - Y(TARGET + BAND)) + '" opacity=".12"/><line x1="28" x2="328" y1="' + Y(TARGET) + '" y2="' + Y(TARGET) + '" stroke="#351E1C" stroke-width="1.5" stroke-dasharray="4 4"/><text x="0" y="' + (Y(TARGET) + 4) + '">' + TARGET + '</text>';
+  var s = '<rect x="28" y="' + Y(TARGET + BAND) + '" width="300" height="' + (Y(TARGET - BAND) - Y(TARGET + BAND)) + '" opacity=".12"/><line x1="28" x2="328" y1="' + Y(TARGET) + '" y2="' + Y(TARGET) + '" stroke="#17322B" stroke-width="1.5" stroke-dasharray="4 4"/><text x="0" y="' + (Y(TARGET) + 4) + '">' + TARGET + '</text>';
   var top = Math.floor(hi); if (Y(TARGET) - Y(top) > 16) s += '<text x="0" y="' + (Y(top) + 4) + '">' + top + '</text>';
   pts.forEach(function (p) { s += '<circle cx="' + X(p.d) + '" cy="' + Y(p.v) + '" r="' + (n > 200 ? 3 : 2.5) + '" opacity=".45"/>'; });
   var seg = [], end = null, flush = function () { if (seg.length > 1) s += '<polyline fill="none" stroke="' + line + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="' + seg.join(' ') + '"/>'; seg = []; };
   pts.forEach(function (p, i) { if (i && Calc.diff(pts[i - 1].d, p.d) > 7) flush(); var a = Calc.avg7(S.weights, p.d); if (a == null) flush(); else { seg.push(X(p.d) + ',' + Y(a)); end = [X(p.d), Y(a)]; } });
   flush(); if (end) s += '<circle cx="' + end[0] + '" cy="' + end[1] + '" r="5" style="fill:' + line + '"/>';
   s += '<text x="28" y="' + (H - 1) + '">' + sday(from, n > 200) + '</text><text x="328" y="' + (H - 1) + '" text-anchor="end">' + (to === today() ? '오늘' : sday(to)) + '</text>';
-  return '<svg viewBox="0 0 334 ' + H + '" fill="#351E1C" role="img" aria-label="몸무게 그래프. 값은 전체 기록에 있어요" data-from="' + from + '" data-n="' + n + '">' + s + '<line class="cur" y1="4" y2="' + (H - 18) + '" stroke="#351E1C" visibility="hidden"/></svg><div class="t12 tip" style="min-height:16px;margin-top:4px"></div>';
+  return '<svg viewBox="0 0 334 ' + H + '" fill="#17322B" role="img" aria-label="몸무게 그래프. 값은 전체 기록에 있어요" data-from="' + from + '" data-n="' + n + '">' + s + '<line class="cur" y1="4" y2="' + (H - 18) + '" stroke="#17322B" visibility="hidden"/></svg><div class="t12 tip" style="min-height:16px;margin-top:4px"></div>';
 }
 function tip(e) {
   var g = e.target.closest && e.target.closest('svg[data-from]'); if (!g) return;
@@ -88,7 +88,7 @@ function vToday() {
   var d = S.day, a = Calc.avg7(S.weights, d), w = S.weights.filter(function (x) { return x.date === d; })[0], recent = Calc.between(S.weights, Calc.addDays(d, -6), d), last = recent[recent.length - 1];
   var h = '<div class="hd"><h1>' + (d === today() ? '오늘' : '지난 기록') + '</h1><div class="day"><button data-a="day" data-n="-1" aria-label="하루 전">‹</button>' + kday(d) + '<button data-a="day" data-n="1" aria-label="다음 날"' + (d >= today() ? ' disabled' : '') + '>›</button></div></div><section class="card o">';
   if (last) { var v = a == null ? +last.kg : a, g = gap(v);
-    h += '<div class="row" style="align-items:flex-end;flex-wrap:wrap"><div><div class="t12">' + (a == null ? '최근 몸무게 · 7일 평균은 3일 적으면 나와요' : '최근 7일 평균') + '</div><div class="big">' + f1(v) + '<small>kg</small></div></div><div style="text-align:right"><div class="t12">' + g[0] + '</div><div class="' + (g[1].length > 6 || g[1] === '안에 있음' ? '' : 'n34') + '" style="font-weight:800' + (g[1].length > 6 || g[1] === '안에 있음' ? ';font-size:22px' : '') + '">' + g[1] + '</div></div></div><div style="margin:12px 0">' + chart(Calc.addDays(d, -27), d, 120, '#351E1C') + '</div>';
+    h += '<div class="row" style="align-items:flex-end;flex-wrap:wrap"><div><div class="t12">' + (a == null ? '최근 몸무게 · 7일 평균은 3일 적으면 나와요' : '최근 7일 평균') + '</div><div class="big">' + f1(v) + '<small>kg</small></div></div><div style="text-align:right"><div class="t12">' + g[0] + '</div><div class="' + (g[1].length > 6 || g[1] === '안에 있음' ? '' : 'n34') + '" style="font-weight:800' + (g[1].length > 6 || g[1] === '안에 있음' ? ';font-size:22px' : '') + '">' + g[1] + '</div></div></div><div style="margin:12px 0">' + chart(Calc.addDays(d, -27), d, 120, '#17322B') + '</div>';
   } else h += '<h2 style="margin-bottom:14px">' + (d === today() ? '오늘 몸무게를 적어 주세요' : '이 주에는 몸무게가 없어요') + '</h2>';
   h += '<div class="row"><span class="t15">' + (w ? '이날 <b>' + f1(w.kg) + 'kg</b>' : '이날은 아직 안 적었어요') + '</span><button class="b" data-a="open" data-t="Weights"' + (w ? ' data-id="' + esc(w.id) + '"' : '') + '>몸무게 ' + (w ? '고치기' : '적기') + '</button></div></section>' + vNext();
   var ms = S.meals.filter(function (m) { return m.date === d; }).sort(function (x, y) { return SLOT.indexOf(x.slot) - SLOT.indexOf(y.slot); });
@@ -106,7 +106,7 @@ function stat(kind, key, label, unit) {
 function vBack() {
   var t = today(), from = S.range ? Calc.addDays(t, 1 - S.range) : (S.weights[0] || { date: t }).date, wk = S.range === 84 ? 12 : 4, h = '';
   h += '<div class="hd"><h1>돌아보기</h1></div><div class="seg top">' + [[28, '4주'], [84, '12주'], [0, '전체']].map(function (x) { return '<button data-a="range" data-n="' + x[0] + '" class="' + (S.range === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-  h += '<section class="card s"><h2>몸무게</h2><div class="t12" style="margin:4px 0 10px">점은 그날 값, 선은 7일 평균 (kg)</div>' + chart(from, t, 150, '#FF6037') + '</section>';
+  h += '<section class="card s"><h2>몸무게</h2><div class="t12" style="margin:4px 0 10px">점은 그날 값, 선은 7일 평균 (kg)</div>' + chart(from, t, 150, '#2E7D5B') + '</section>';
   h += '<section class="card d"><div class="row"><h2>힘은 그대로인가</h2><button class="b w" data-a="open" data-t="Strength">적기</button></div><div class="w3" style="grid-template-columns:1fr 1fr">' + stat('pullmax', 'reps', '풀업 최대', '개') + stat('inbody', 'muscle', '골격근량', 'kg') + '</div></section>';
   h += '<section class="card m"><h2>주마다</h2><table><tr><th>주</th><th>단백질 충분</th><th>러닝</th><th>클라이밍</th><th>철봉</th></tr>';
   for (var i = 0; i < wk; i++) { var s = Calc.addDays(Calc.weekStart(t), -7 * i), ms = Calc.between(S.meals, s, Calc.addDays(s, 6)); h += '<tr><td>' + sday(s) + '~</td><td>' + (ms.length ? ms.length + '끼 중 ' + ms.filter(function (m) { return m.protein; }).length : '–') + '</td>' + Object.keys(GOAL).map(function (k) { return '<td>' + Calc.weekCount(S.workouts, k, s) + '</td>'; }).join('') + '</tr>'; }
