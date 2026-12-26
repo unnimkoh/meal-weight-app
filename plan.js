@@ -63,15 +63,14 @@ var Plan = (function () {
 
   /* 하루 권장. 지방은 움직이는 날에도 같은 양으로 둔다(탄수만 더함) */
   function day(cfg, kg, active) { var p = Math.round(cfg.protein * kg); return { p: p, c: active ? cfg.carbActive : cfg.carb, f: Math.round((cfg.kcal - 4 * p - 4 * cfg.carb) / 9) }; }
-  /* 끼니 하나의 양. 표에 없는 음식이 있거나 글이 없으면 켜 둔 표시로 한 끼 몫을 채운다 */
-  function meal(m, d) {
-    var a = parse(m.text), t = sum(a), miss = a.filter(function (x) { return x.unknown; }), open = !a.length || miss.length > 0;
-    if (open) { if (m.protein) t.p = Math.max(t.p, d.p / 3); if (m.fat) t.f = Math.max(t.f, d.f / 3); }
-    t.items = a; t.miss = miss; t.open = open; return t;
+  /* 끼니 하나의 양. 적은 글만으로 센다 */
+  function meal(m) {
+    var a = parse(m.text), t = sum(a), miss = a.filter(function (x) { return x.unknown; });
+    t.items = a; t.miss = miss; return t;
   }
   var MAIN = ['아침', '점심', '저녁'];
   function next(d, meals, hour) {
-    var done = {}, all = meals.map(function (m) { done[m.slot] = 1; return meal(m, d); }), ate = sum(all), last = -1;
+    var done = {}, all = meals.map(function (m) { done[m.slot] = 1; return meal(m); }), ate = sum(all), last = -1;
     MAIN.forEach(function (s, i) { if (done[s]) last = i; });
     var from = Math.max(last + 1, hour >= 16 ? 2 : hour >= 11 ? 1 : 0), left = MAIN.length - from, out = { ate: ate, meals: all, slot: MAIN[from] || '', skipped: MAIN.slice(0, from).filter(function (s) { return !done[s]; }) };
     if (hour >= 22 && last < 2) { out.late = true; }
