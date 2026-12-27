@@ -8,6 +8,12 @@ var Plan = (function () {
   var QTY = new RegExp('^(.*?)\\s*' + N + '\\s*(' + UNITS + ')(?:\\s*(반))?(?:\\s*(?:정도|쯤|가량|만))?$', 'i');
   var LEAD = new RegExp('^' + N + '\\s*(' + UNITS + ')\\s+(.+)$', 'i'), BARE = /^(.*?)\s*(\d+(?:\.\d+)?|\s반)$/, SOME = { 조금: .5, 약간: .5, 살짝: .5, 많이: 1.5, 듬뿍: 1.5 };
   var GEN = { g: 1, 큰술: 15, 스푼: 15, 숟갈: 15, 작은술: 5, 컵: 200, 잔: 200 };
+  /* 낱개 단위인데 그 음식의 한 개 무게가 표에 없을 때. 한 접시로 세면 몇 배로 커지므로 작은 조각으로 짐작하고 짐작했다고 알린다 */
+  var PIECE = { 알: 15, 점: 15, 피스: 20, 조각: 25, 쪽: 20, 구: 20, 개: 20, 장: 20, 줄: 30, 대: 60, 꼬치: 50, 토막: 60 }, KIN = { 알: ['개', '구', '피스'], 구: ['알', '개'], 피스: ['조각', '점', '알', '개'], 점: ['조각', '피스'], 조각: ['점', '피스', '쪽'], 쪽: ['조각', '장'], 개: ['알', '피스', '조각', '점', '장', '마리', '꼬치'] };
+  function piece(f, u, n) {
+    var k = (KIN[u] || []).filter(function (x) { return f.u[x]; })[0]; if (k && (u === '개' || f.u[k] <= 200)) return f.u[k];
+    return u === '개' && (n <= 1 || f.g >= 300) ? f.g : Math.min(PIECE[u], f.g);   // 「덮밥 1개」·「국수 2개」는 그릇으로 본다
+  }
   function norm(s) { return String(s).toLowerCase().replace(/달걀/g, '계란').replace(/돈까스/g, '돈가스').replace(/브로컬리|브로코리/g, '브로콜리').replace(/[\s.'"“”‘’!~?_-]/g, ''); }
   var DB = null, ALIAS = {};
   FD.forEach(function (f) { var o = { name: f[0], p: f[1], c: f[2], f: f[3], g: f[4], u: f[6] }; [f[0]].concat(f[5] ? f[5].split(',') : []).forEach(function (a) { ALIAS[norm(a)] = o; }); });
@@ -21,6 +27,7 @@ var Plan = (function () {
     if (DB && DB[k]) return { food: DB[k] }; if (ALIAS[k]) return { food: ALIAS[k] }; if (ASK.test(k)) return null;
     /* 우리말 음식 이름은 뒤가 본 이름이라 뒤에서부터 맞춘다: 매콤닭가슴살 → 닭가슴살 */
     for (i = 1; k.length - i >= 2; i++) { var t = k.slice(i); if (DB && DB[t]) return { food: DB[t], near: true }; if (ALIAS[t] && (ZERO.indexOf(t) < 0 || t.length > 3)) return { food: ALIAS[t], near: true }; }
+    if (/[을를]$/.test(k)) return find(k.slice(0, -1));   // 「순대를 4알」
     return /밥$/.test(k) ? { food: ALIAS['밥'], near: true } : null;
   }
   function num(s) { s = s.trim(); if (NUM[s]) return NUM[s]; var a = s.split('/'); return a[1] ? (+a[1] ? a[0] / a[1] : 0) : +s; }
@@ -38,7 +45,7 @@ var Plan = (function () {
     var f = hit.food, u = (q.u || '').toLowerCase(), g; u = SAME[u] || u; if (u === 'kg') { q.n *= 1000; u = 'g'; }
     out.name = f.name; out.near = hit.near; out.guess = u === '?';
     if (f.one) { var k = u === 'g' ? (f.g ? q.n / f.g : 1) : q.n; if (u === 'g' && !f.g) out.guess = true; out.p = f.one.p * k; out.c = f.one.c * k; out.f = f.one.f * k; out.g = f.g ? Math.round(f.g * k) : 0; return out; }
-    if (u === 'g') g = q.n; else if (f.u[u]) g = f.u[u] * q.n; else if (u === '' && (f.u.개 || f.u.공기)) g = (f.u.공기 || f.u.개) * q.n; else if (GEN[u]) g = GEN[u] * q.n; else g = f.g * q.n;
+    if (u === 'g') g = q.n; else if (f.u[u]) g = f.u[u] * q.n; else if (u === '' && (f.u.개 || f.u.공기)) g = (f.u.공기 || f.u.개) * q.n; else if (GEN[u]) g = GEN[u] * q.n; else if (PIECE[u]) { g = piece(f, u, q.n) * q.n; out.guess = true; } else g = f.g * q.n;
     out.g = Math.round(g); out.p = f.p * g / 100; out.c = f.c * g / 100; out.f = f.f * g / 100; return out;
   }
   /* 쉼표 없이 이어 쓴 글: 「계란 2개 아보카도 반 개 커피」 */
@@ -55,9 +62,20 @@ var Plan = (function () {
     }
     return [item(q)];
   }
+  /* 「회(연어, 광어, 방어)」: 괄호 안은 종류일 뿐이라 한 접시를 나눠 센다. 양을 따로 적었으면 적은 대로 센다 */
+  function split(head, inner) {
+    var h = chunk(head), a = inner.split(/[,、·+&]/).map(function (x) { return x.trim(); }).filter(Boolean), last = h[h.length - 1];
+    if (!last || last.unknown || a.some(function (x) { return qty(x).u !== '?'; })) return h.slice(0, -1).concat([].concat.apply([], a.map(chunk)));
+    var each = last.g / a.length;
+    return h.slice(0, -1).concat(a.map(function (x) { var ok = find(x) && !find(x).near, r = item({ name: ok ? x : last.name, n: each, u: 'g' }); r.text = x; r.near = !ok; r.guess = true; return r; }));
+  }
   function parse(text) {
-    var s = String(text || '').replace(/(\d),(\d{3})/g, '$1$2').replace(/[()[\]]/g, ' ').replace(/(\S)(이랑|랑|하고)\s+/g, '$1, ').replace(/\s(그리고|및|밑)\s/g, ',');
-    return [].concat.apply([], s.split(/[,、·+&\n;]|\/(?!\d)|\.\s/).map(chunk));
+    var kept = [], s = String(text || '').replace(/(\d),(\d{3})/g, '$1$2');
+    s = s.replace(/([^,、·+&\n;()]+)\(([^()]*[,、·+&][^()]*)\)/g, function (_, h, x) { kept.push(split(h, x)); return ',\u0001' + (kept.length - 1) + ','; });
+    s = s.replace(/[(\[]([^()[\]]*)[)\]]/g, function (_, x) { return new RegExp('^\\s*(약\\s*)?' + N + '\\s*(' + UNITS + ')\\s*$', 'i').test(x) ? ' ' + x.replace('약', '') + ' ' : ',' + x + ','; }).replace(/[()[\]]/g, ' ');
+    s = s.replace(/(아주\s*|엄청\s*)?(큰\s*)?(테이블\s*|밥\s*)?(스푼|숟갈|숟가락)/g, function (m, a, b, c, d) { return (a || b || c ? ' ' : '') + d; }).replace(/\s(스푼|숟갈|숟가락|큰술|작은술)\s*(\d+(?:\.\d+)?)(?=\s*(,|$))/g, ' $2$1');
+    s = s.replace(/(\S)(이랑|랑|하고)\s+/g, '$1, ').replace(/\s(그리고|및|밑)\s/g, ',');
+    return [].concat.apply([], s.split(/[,、·+&\n;]|\/(?!\d)|\.\s/).map(function (x) { var k = /^\s*\u0001(\d+)\s*$/.exec(x); return k ? kept[+k[1]] : chunk(x); }));
   }
   function sum(a) { return a.reduce(function (t, x) { return { p: t.p + (x.p || 0), c: t.c + (x.c || 0), f: t.f + (x.f || 0) }; }, { p: 0, c: 0, f: 0 }); }
 
