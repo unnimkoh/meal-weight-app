@@ -39,14 +39,14 @@ function chart(from, to, H, line) {
   if (!pts.length) return '<p class="t15">이 기간에는 몸무게 기록이 없어요</p>';
   var hi = Math.max.apply(null, pts.map(function (p) { return p.v; }).concat(TARGET + 1)) + .4, lo = Math.min.apply(null, pts.map(function (p) { return p.v; }).concat(TARGET - BAND)) - .3;
   var X = function (d) { return 28 + Calc.diff(from, d) * 300 / n; }, Y = function (v) { return 6 + (hi - v) * (H - 30) / (hi - lo); };
-  var s = '<rect x="28" y="' + Y(TARGET + BAND) + '" width="300" height="' + (Y(TARGET - BAND) - Y(TARGET + BAND)) + '" opacity=".12"/><line x1="28" x2="328" y1="' + Y(TARGET) + '" y2="' + Y(TARGET) + '" stroke="#17322B" stroke-width="1.5" stroke-dasharray="4 4"/><text x="0" y="' + (Y(TARGET) + 4) + '">' + TARGET + '</text>';
+  var s = '<rect x="28" y="' + Y(TARGET + BAND) + '" width="300" height="' + (Y(TARGET - BAND) - Y(TARGET + BAND)) + '" opacity=".12"/><line x1="28" x2="328" y1="' + Y(TARGET) + '" y2="' + Y(TARGET) + '" stroke="#F5F4ED" stroke-width="1.5" stroke-dasharray="4 4"/><text x="0" y="' + (Y(TARGET) + 4) + '">' + TARGET + '</text>';
   var top = Math.floor(hi); if (Y(TARGET) - Y(top) > 16) s += '<text x="0" y="' + (Y(top) + 4) + '">' + top + '</text>';
   pts.forEach(function (p) { s += '<circle cx="' + X(p.d) + '" cy="' + Y(p.v) + '" r="' + (n > 200 ? 3 : 2.5) + '" opacity=".45"/>'; });
   var seg = [], end = null, flush = function () { if (seg.length > 1) s += '<polyline fill="none" stroke="' + line + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="' + seg.join(' ') + '"/>'; seg = []; };
   pts.forEach(function (p, i) { if (i && Calc.diff(pts[i - 1].d, p.d) > 7) flush(); var a = Calc.avg7(S.weights, p.d); if (a == null) flush(); else { seg.push(X(p.d) + ',' + Y(a)); end = [X(p.d), Y(a)]; } });
   flush(); if (end) s += '<circle cx="' + end[0] + '" cy="' + end[1] + '" r="5" style="fill:' + line + '"/>';
   s += '<text x="28" y="' + (H - 1) + '">' + sday(from, n > 200) + '</text><text x="328" y="' + (H - 1) + '" text-anchor="end">' + (to === today() ? '오늘' : sday(to)) + '</text>';
-  return '<svg viewBox="0 0 334 ' + H + '" fill="#17322B" role="img" aria-label="몸무게 그래프. 값은 전체 기록에 있어요" data-from="' + from + '" data-n="' + n + '">' + s + '<line class="cur" y1="4" y2="' + (H - 18) + '" stroke="#17322B" visibility="hidden"/></svg><div class="t12 tip" style="min-height:16px;margin-top:4px"></div>';
+  return '<svg viewBox="0 0 334 ' + H + '" fill="#F5F4ED" role="img" aria-label="몸무게 그래프. 값은 전체 기록에 있어요" data-from="' + from + '" data-n="' + n + '">' + s + '<line class="cur" y1="4" y2="' + (H - 18) + '" stroke="#F5F4ED" visibility="hidden"/></svg><div class="t12 tip" style="min-height:16px;margin-top:4px"></div>';
 }
 function tip(e) {
   var g = e.target.closest && e.target.closest('svg[data-from]'); if (!g) return;
@@ -58,55 +58,53 @@ function tip(e) {
 }
 
 /* ---------- 화면 ---------- */
-function gap(v) { v = +f1(v); var d = v - TARGET; return Math.abs(d) <= BAND + 1e-9 ? ['기준 범위', '안에 있음'] : d > 0 ? ['기준 ' + TARGET + '까지', f1(d) + 'kg'] : ['기준 ' + TARGET + '보다', f1(-d) + 'kg 낮음']; }
+function gap(v) { v = +f1(v); var d = v - TARGET; return Math.abs(d) <= BAND + 1e-9 ? '기준 범위 안' : d > 0 ? TARGET + '까지 ' + f1(d) + 'kg' : TARGET + '보다 ' + f1(-d) + 'kg 낮음'; }
 var L3 = [['단백질', 'p'], ['탄수', 'c'], ['지방', 'f']];
 function marks(m) { var t = Plan.meal(m); return t.items.some(function (x) { return !x.unknown; }) ? L3.map(function (x) { return x[0] + ' ' + Math.round(t[x[1]]) + 'g'; }).join(' · ') : ''; }
 /* 그날의 권장량: 그날까지의 몸무게와 그날 운동으로 정한다 */
 function dayPlan(d) {
   var w = S.weights.filter(function (x) { return x.date <= d; }).pop() || S.weights[0]; if (!PLAN || !w) return null;
-  return Plan.day(PLAN, Calc.avg7(S.weights, d) || +w.kg, (d === today() && localStorage.getItem('mw_active') === d) || S.workouts.some(function (x) { return x.date === d && x.type !== 'bar'; }));
+  return Plan.day(PLAN, Calc.avg7(S.weights, d) || +w.kg, S.workouts.some(function (x) { return x.date === d && x.type !== 'bar'; }));
 }
 function ateOn(d, skip) { return Plan.sum(S.meals.filter(function (m) { return m.date === d && m.id !== skip; }).map(function (m) { return Plan.meal(m); })); }
-function bars(ate, d) { return '<div class="bar t12"><span></span><span></span><span>먹은 양 / 권장량</span><span>충족률</span></div>' + L3.map(function (x) { var a = Math.round(ate[x[1]]), t = d[x[1]], r = Math.round(a * 100 / t); return '<div class="bar"><span>' + x[0] + '</span><i><b style="width:' + Math.min(100, r) + '%"></b></i><span>' + a + ' / ' + t + 'g</span><span class="pc">' + r + '%</span></div>'; }).join(''); }
-function pic(m) { return m.photoId ? (S.photos[m.photoId] ? '<img class="pic" alt="" src="' + S.photos[m.photoId] + '">' : '<span class="pic" data-ph="' + esc(m.photoId) + '">사진</span>') : '<span class="pic">' + esc(m.slot) + '</span>'; }
-/* 다음 끼니와 오늘 권장량. 먹은 것은 평가하지 않고 남은 양만 보인다 */
-function active() { return localStorage.getItem('mw_active') === S.day || S.workouts.some(function (w) { return w.date === S.day && w.type !== 'bar'; }); }
-function lack(names) { return names.map(function (n) { return '<div class="note"><span>「' + esc(n) + '」은(는) 표에 없어서 빠졌어요</span><button class="b w" data-a="open" data-t="Foods" data-name="' + esc(n) + '">영양 적기</button></div>'; }).join(''); }
-function vNext() {
-  var d = dayPlan(S.day); if (!d) return '';
-  if (S.day !== today()) return S.meals.some(function (m) { return m.date === S.day; }) ? '<section class="card d"><h2 style="margin-bottom:6px">이날 누적</h2>' + bars(ateOn(S.day), d) + '</section>' : '';
-  var on = active(), ms = S.meals.filter(function (m) { return m.date === S.day; }), n = Plan.next(d, ms, new Date(Date.now() + 324e5).getUTCHours());
-  var L = L3, h = '<section class="card d" id="next">';
-  if (n.want && !n.late) {
-    var all = Plan.menus(n.want), used = ms.map(function (m) { return Plan.parse(m.text).map(function (x) { return x.name; }).join(); }).join(), fresh = all.filter(function (m) { return used.indexOf(m.key) < 0; }), list = fresh.concat(all.filter(function (m) { return fresh.indexOf(m) < 0; })), m = list[S.menu % (list.length || 1)];
-    h += '<div class="row"><h2>' + n.slot + '은 이만큼</h2><span class="t12">어림값 · 익힌 무게</span></div><div class="w3">' + L.map(function (x) { return '<div><div class="t12">' + x[0] + '</div><div class="n34">' + n.want[x[1]] + '<small style="font-size:17px">g</small></div></div>'; }).join('') + '</div>';
-    if (m) h += '<div class="menu">' + [m.main].concat(m.rice || [], '채소 한 접시', m.extra).join(', ') + '</div><div class="row"><span class="t15">채소와 단백질 먼저, ' + (m.rice ? '밥은 마지막에' : '밥은 이번엔 빼고') + '</span>' + (list.length > 1 ? '<button class="b w" data-a="menu">다른 예</button>' : '') + '</div>';
-  } else h += '<h2>' + (n.late ? '저녁을 먹었다면 적어 주세요' : '오늘 끼니를 다 적었어요') + '</h2>' + (!n.late && n.left.p >= 15 ? '<p class="t15" style="margin:8px 0 0">더 먹는다면 단백질 ' + n.left.p + 'g쯤이에요. 계란 ' + Math.max(1, Math.round(Math.min(n.left.p, 28) / 6.7)) + '개부터가 가벼워요.</p>' : '');
-  h += '<h2 style="font-size:17px;margin:18px 0 6px">오늘 누적</h2>' + bars(n.ate, d);
-  if (n.skipped.length && !n.late) h += '<div class="note"><span>' + n.skipped.join('·') + ' 기록이 없어요. 먹었다면 적어 주세요. 그만큼 다시 계산해요.</span></div>';
-  var miss = [], blank = []; ms.forEach(function (m) { var t = Plan.meal(m); t.miss.forEach(function (x) { if (miss.indexOf(x.text) < 0) miss.push(x.text); }); if (!t.items.length) blank.push(m.slot); });
-  if (blank.length) h += '<div class="note"><span>' + blank.join('·') + '은 음식 이름이 없어서 빠졌어요. 이름과 양을 적으면 더해져요.</span></div>';
-  return h + lack(miss.slice(0, 3)) + '<button class="b w full" data-a="active" aria-pressed="' + on + '">' + (on ? '✓ 클라이밍·러닝 하는 날로 계산 중' : '오늘 클라이밍·러닝 가요') + '</button></section>';
+/* 충족률 고리. 바깥부터 단백질·탄수·지방. 100%를 넘으면 고리는 꽉 차고 숫자로 알린다 */
+var RING = [['#F4C13D', 84], ['#A9D0B4', 62], ['#F2907A', 40]];
+function rings(ate, d, small) {
+  var x = L3.map(function (l, i) { var a = Math.round(ate[l[1]]), t = d[l[1]]; return { n: l[0], a: a, t: t, r: Math.round(a * 100 / t), c: RING[i][0], R: RING[i][1] }; });
+  return '<div class="rings' + (small ? ' sm' : '') + '"><svg viewBox="-94 -94 188 188" fill="none" stroke-width="17" stroke-linecap="round" aria-hidden="true">' + x.map(function (o) { return '<circle r="' + o.R + '" stroke="' + o.c + '" opacity=".17"/>' + (o.r > 0 ? '<circle r="' + o.R + '" stroke="' + o.c + '" transform="rotate(-90)" pathLength="100" stroke-dasharray="' + Math.min(100, o.r) + ' 100"/>' : ''); }).join('') + '</svg><dl>' + x.map(function (o) { return '<dt style="color:' + o.c + '">' + o.n + '</dt><dd style="color:' + o.c + '"><span>' + o.r + '%</span><small>' + o.a + ' / ' + o.t + 'g</small></dd>'; }).join('') + '</dl></div>';
 }
+function pic(m) { return !m.photoId ? '' : S.photos[m.photoId] ? '<img class="pic" alt="" src="' + S.photos[m.photoId] + '">' : '<span class="pic" data-ph="' + esc(m.photoId) + '">사진</span>'; }
+function lack(names) { return names.map(function (n) { return '<div class="note"><span>「' + esc(n) + '」은(는) 표에 없어서 빠졌어요</span><button class="b" data-a="open" data-t="Foods" data-name="' + esc(n) + '">영양 적기</button></div>'; }).join(''); }
+function write(slot) { return '<button class="b y full" data-a="open" data-t="Meals" data-slot="' + slot + '">' + slot + ' 적기</button>'; }
+/* 끼니 창 아래: 이 끼니까지 더한 충족률. 짐작한 것만 따로 알린다 */
 function est() {
-  var a = Plan.parse(F.v.text), d = dayPlan(F.v.date), o = ateOn(F.v.date, F.v.id), ok = a.filter(function (x) { return !x.unknown; }), t = Plan.sum(ok);
-  var all = Plan.sum([o, t]), cum = d && all.p + all.c + all.f > 0 ? '<div class="cum"><b>' + (F.v.date === today() ? '오늘' : '이날') + ' 누적' + (ok.length ? ' · 이 끼니까지' : '') + '</b>' + bars(all, d) + '</div>' : '';
-  return (ok.length ? '<b>이 끼니 단백질 ' + Math.round(t.p) + 'g · 탄수 ' + Math.round(t.c) + 'g · 지방 ' + Math.round(t.f) + 'g</b><br>' + ok.map(function (x) { return esc((x.near ? x.text + ' → ' : '') + x.name) + (x.g ? ' ' + x.g + 'g' : '') + (x.guess ? '(양은 짐작)' : ''); }).join(', ') : '') + lack(a.filter(function (x) { return x.unknown; }).map(function (x) { return x.text; })) + cum;
+  var a = Plan.parse(F.v.text), d = dayPlan(F.v.date), ok = a.filter(function (x) { return !x.unknown; }), t = Plan.sum(ok), g = ok.filter(function (x) { return x.guess || x.near; });
+  return (d ? '<b>' + (ok.length ? '이 끼니까지' : F.v.date === today() ? '지금까지 오늘' : '지금까지 이날') + '</b>' + rings(Plan.sum([ateOn(F.v.date, F.v.id), t]), d, true) : '') +
+    (g.length ? '<div class="t12" style="margin-top:12px">' + g.map(function (x) { return esc((x.near ? x.text + ' → ' : '') + x.name) + (x.g ? ' ' + x.g + 'g' : ''); }).join(', ') + '으로 짐작했어요</div>' : '') + lack(a.filter(function (x) { return x.unknown; }).map(function (x) { return x.text; }));
 }
+/* 첫 화면: 오늘 먹은 양 → 다음 끼니 → 먹은 것 */
 function vToday() {
-  var d = S.day, a = Calc.avg7(S.weights, d), w = S.weights.filter(function (x) { return x.date === d; })[0], recent = Calc.between(S.weights, Calc.addDays(d, -6), d), last = recent[recent.length - 1];
-  var h = '<div class="hd"><h1>' + (d === today() ? '오늘' : '지난 기록') + '</h1><div class="day"><button data-a="day" data-n="-1" aria-label="하루 전">‹</button>' + kday(d) + '<button data-a="day" data-n="1" aria-label="다음 날"' + (d >= today() ? ' disabled' : '') + '>›</button></div></div><section class="card o">';
-  if (last) { var v = a == null ? +last.kg : a, g = gap(v);
-    h += '<div class="row" style="align-items:flex-end;flex-wrap:wrap"><div><div class="t12">' + (a == null ? '최근 몸무게 · 7일 평균은 3일 적으면 나와요' : '최근 7일 평균') + '</div><div class="big">' + f1(v) + '<small>kg</small></div></div><div style="text-align:right"><div class="t12">' + g[0] + '</div><div class="' + (g[1].length > 6 || g[1] === '안에 있음' ? '' : 'n34') + '" style="font-weight:800' + (g[1].length > 6 || g[1] === '안에 있음' ? ';font-size:22px' : '') + '">' + g[1] + '</div></div></div><div style="margin:12px 0">' + chart(Calc.addDays(d, -27), d, 120, '#17322B') + '</div>';
-  } else h += '<h2 style="margin-bottom:14px">' + (d === today() ? '오늘 몸무게를 적어 주세요' : '이 주에는 몸무게가 없어요') + '</h2>';
-  h += '<div class="row"><span class="t15">' + (w ? '이날 <b>' + f1(w.kg) + 'kg</b>' : '이날은 아직 안 적었어요') + '</span><button class="b" data-a="open" data-t="Weights"' + (w ? ' data-id="' + esc(w.id) + '"' : '') + '>몸무게 ' + (w ? '고치기' : '적기') + '</button></div></section>' + vNext();
-  var ms = S.meals.filter(function (m) { return m.date === d; }).sort(function (x, y) { return SLOT.indexOf(x.slot) - SLOT.indexOf(y.slot); });
-  h += '<section class="card s"><h2 style="margin-bottom:6px">먹은 것</h2>' + ms.map(function (m) { return '<button class="meal" data-a="open" data-t="Meals" data-id="' + esc(m.id) + '">' + pic(m) + '<span><b>' + esc(m.slot) + '</b> <span class="t15">' + esc(m.text) + '</span><span class="t12" style="display:block">' + marks(m) + '</span></span><span>›</span></button>'; }).join('');
-  h += '<div class="two">' + SLOT.filter(function (s) { return s === '간식' || !ms.some(function (m) { return m.slot === s; }); }).map(function (s) { return '<button data-a="open" data-t="Meals" data-slot="' + s + '">' + s + '<span class="plus">+</span></button>'; }).join('') + '</div><button class="b w full" data-a="open" data-t="Ask">식단 상담하기</button></section>';
-  h += '<section class="card m"><div class="row"><h2>' + (Calc.weekStart(d) === Calc.weekStart(today()) ? '이번 주 운동' : '그 주 운동') + '</h2><button class="b" data-a="open" data-t="Workouts">운동 적기</button></div><div class="w3">' + Object.keys(GOAL).map(function (k) {
-    var n = Calc.weekCount(S.workouts, k, d), p = ''; for (var i = 0; i < Math.max(n, GOAL[k]); i++) p += i < n ? '<i class="f">✓</i>' : '<i></i>';
-    return '<button data-a="open" data-t="Workouts" data-type="' + k + '"><b>' + NAME[k] + '</b><span class="pips">' + p + '</span><span class="t12">' + n + ' / ' + GOAL[k] + '회</span></button>'; }).join('') + '</div></section>';
-  return h;
+  var d = S.day, now = d === today(), a = Calc.avg7(S.weights, d), w = S.weights.filter(function (x) { return x.date === d; })[0], last = Calc.between(S.weights, Calc.addDays(d, -6), d).pop(), v = a == null ? last && +last.kg : a, p = dayPlan(d);
+  var h = '<div class="hd"><div class="day"><button data-a="day" data-n="-1" aria-label="하루 전">‹</button>' + kday(d) + '<button data-a="day" data-n="1" aria-label="다음 날"' + (now ? ' disabled' : '') + '>›</button></div><button class="kg" data-a="open" data-t="Weights"' + (w ? ' data-id="' + esc(w.id) + '"' : '') + ' aria-label="몸무게 ' + (w ? '고치기' : '적기') + '">' + (v ? '<span>' + f1(v) + 'kg<small>' + gap(v) + '</small></span>' : '<span>몸무게 적기</span>') + (w ? '' : '<i>+</i>') + '</button></div>';
+  if (!p) return h + '<h1 style="margin-top:20vh">몸무게를 먼저 적어 주세요</h1><p class="t15 g">몸무게로 하루 권장량을 계산해요.</p><button class="b y full" data-a="open" data-t="Weights">몸무게 적기</button>';
+  var ms = S.meals.filter(function (m) { return m.date === d; }).sort(function (x, y) { return SLOT.indexOf(x.slot) - SLOT.indexOf(y.slot); }), n = Plan.next(p, ms, new Date(Date.now() + 324e5).getUTCHours()), miss = [], has = function (s) { return ms.some(function (m) { return m.slot === s; }); };
+  ms.forEach(function (m) { Plan.meal(m).miss.forEach(function (x) { if (miss.indexOf(x.text) < 0) miss.push(x.text); }); });
+  h += '<h1>' + (now ? '오늘' : '이날') + ' 먹은 양</h1>' + rings(n.ate, p) + lack(miss.slice(0, 3)) + '<section class="nx" id="next">';
+  if (!now) h += write(SLOT.filter(function (s) { return s === '간식' || !has(s); })[0]);
+  else if (n.want && !n.late) {
+    var all = Plan.menus(n.want), used = ms.map(function (m) { return Plan.parse(m.text).map(function (x) { return x.name; }).join(); }).join(), fresh = all.filter(function (m) { return used.indexOf(m.key) < 0; }), list = fresh.concat(all.filter(function (m) { return fresh.indexOf(m) < 0; })), m = list[S.menu % (list.length || 1)];
+    h += '<div class="row"><b class="g">' + n.slot + '은 이만큼</b>' + (list.length > 1 ? '<button class="tx" data-a="menu">다른 예</button>' : '') + '</div>' + (m ? '<div class="menu">' + [m.main].concat(m.rice || [], '채소 한 접시', m.extra).filter(Boolean).map(function (x, i, l) { return '<span>' + x + (i < l.length - 1 ? ',' : '') + '</span>'; }).join('') + '</div>' : '') + '<div class="t15 g">' + L3.map(function (x) { return x[0] + ' ' + n.want[x[1]] + 'g'; }).join(' · ') + '</div>' + write(n.slot);
+  } else h += '<h2>' + (n.late ? '저녁을 먹었다면 적어 주세요' : '오늘 끼니를 다 적었어요') + '</h2>' + (!n.late && n.left.p >= 15 ? '<p class="t15 g" style="margin:6px 0 0">더 먹는다면 단백질 ' + n.left.p + 'g쯤이에요.</p>' : '') + write(n.late ? '저녁' : '간식');
+  h += '</section><section class="list">' + SLOT.map(function (s) {
+    if (!has(s)) return s !== '간식' && (!now || n.skipped.indexOf(s) >= 0) ? '<button class="meal" data-a="open" data-t="Meals" data-slot="' + s + '"><span class="g"><b>' + s + '</b>기록이 없어요</span><span class="go">적기</span></button>' : '';
+    return ms.filter(function (m) { return m.slot === s; }).map(function (m) { return '<button class="meal" data-a="open" data-t="Meals" data-id="' + esc(m.id) + '">' + pic(m) + '<span><b>' + esc(s) + '</b>' + (Plan.parse(m.text).length ? esc(m.text) : esc(m.text) + ' <span class="g">이름과 양을 적으면 더해져요</span>') + '</span><span class="go">고치기</span></button>'; }).join('');
+  }).join('');
+  return h + '</section>';
+}
+function week() {
+  return '<section class="card"><div class="row"><h2>이번 주 운동</h2><button class="b" data-a="open" data-t="Workouts">운동 적기</button></div><div class="w3">' + Object.keys(GOAL).map(function (k) {
+    var n = Calc.weekCount(S.workouts, k, today()), p = ''; for (var i = 0; i < Math.max(n, GOAL[k]); i++) p += i < n ? '<i class="f">✓</i>' : '<i></i>';
+    return '<button data-a="open" data-t="Workouts" data-type="' + k + '"><b>' + NAME[k] + '</b><span class="pips">' + p + '</span><span class="t12">' + n + ' / ' + GOAL[k] + '회</span></button>'; }).join('') + '</div><div class="t12" style="margin-top:10px">러닝·클라이밍을 적으면 그날 탄수 권장량이 늘어요</div></section>';
 }
 function stat(kind, key, label, unit) {
   var r = S.strength.filter(function (x) { return x.kind === kind && x[key] !== ''; }), a = r[r.length - 1], b = r[r.length - 2];
@@ -114,14 +112,14 @@ function stat(kind, key, label, unit) {
 }
 function vBack() {
   var t = today(), from = S.range ? Calc.addDays(t, 1 - S.range) : (S.weights[0] || { date: t }).date, wk = S.range === 84 ? 12 : 4, h = '';
-  h += '<div class="hd"><h1>돌아보기</h1></div><div class="seg top">' + [[28, '4주'], [84, '12주'], [0, '전체']].map(function (x) { return '<button data-a="range" data-n="' + x[0] + '" class="' + (S.range === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-  h += '<section class="card s"><h2>몸무게</h2><div class="t12" style="margin:4px 0 10px">점은 그날 값, 선은 7일 평균 (kg)</div>' + chart(from, t, 150, '#2E7D5B') + '</section>';
-  h += '<section class="card d"><div class="row"><h2>힘은 그대로인가</h2><button class="b w" data-a="open" data-t="Strength">적기</button></div><div class="w3" style="grid-template-columns:1fr 1fr">' + stat('pullmax', 'reps', '풀업 최대', '개') + stat('inbody', 'muscle', '골격근량', 'kg') + '</div></section>';
-  h += '<section class="card m"><h2>주마다</h2><table><tr><th>주</th><th>단백질 충족률</th><th>러닝</th><th>클라이밍</th><th>철봉</th></tr>';
+  h += '<div class="hd"><h1>돌아보기</h1></div><div class="seg">' + [[28, '4주'], [84, '12주'], [0, '전체']].map(function (x) { return '<button data-a="range" data-n="' + x[0] + '" class="' + (S.range === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' + week();
+  h += '<section class="card"><h2>몸무게</h2><div class="t12" style="margin:4px 0 10px">점은 그날 값, 선은 7일 평균 (kg)</div>' + chart(from, t, 150, '#F4C13D') + '</section>';
+  h += '<section class="card"><div class="row"><h2>힘은 그대로인가</h2><button class="b" data-a="open" data-t="Strength">적기</button></div><div class="w3" style="grid-template-columns:1fr 1fr">' + stat('pullmax', 'reps', '풀업 최대', '개') + stat('inbody', 'muscle', '골격근량', 'kg') + '</div></section>';
+  h += '<section class="card"><h2>주마다</h2><table><tr><th>주</th><th>단백질 충족률</th><th>러닝</th><th>클라이밍</th><th>철봉</th></tr>';
   for (var i = 0; i < wk; i++) { var s = Calc.addDays(Calc.weekStart(t), -7 * i), ms = {}; Calc.between(S.meals, s, Calc.addDays(s, 6)).forEach(function (m) { if (marks(m)) ms[m.date] = 1; }); ms = Object.keys(ms).map(function (x) { var p = dayPlan(x); return p ? ateOn(x).p * 100 / p.p : 0; }); h += '<tr><td>' + sday(s) + '~</td><td>' + (ms.length ? Math.round(Calc.mean(ms)) + '%' : '–') + '</td>' + Object.keys(GOAL).map(function (k) { return '<td>' + Calc.weekCount(S.workouts, k, s) + '</td>'; }).join('') + '</tr>'; }
   var g = Calc.feelGroups(S.workouts, S.weights);
-  h += '</table><div class="t12" style="margin-top:8px">충족률은 먹은 것을 적은 날의 하루 평균</div></section><section class="card s"><h2>클라이밍 때 몸 느낌</h2>' + (g.length ? '<table><tr><th>느낌</th><th>횟수</th><th>그날 몸무게 평균</th></tr>' + g.map(function (x) { return '<tr><td>' + FEEL[x.feel] + '</td><td>' + x.n + '</td><td>' + f1(x.kg) + 'kg</td></tr>'; }).join('') + '</table>' : '<p class="t15" style="margin:8px 0 0">클라이밍한 날 몸무게와 느낌을 같이 적으면, 같은 느낌이 3번 쌓였을 때부터 보여요.</p>') + '</section>';
-  return h;
+  h += '</table><div class="t12" style="margin-top:8px">충족률은 먹은 것을 적은 날의 하루 평균</div></section><section class="card"><h2>클라이밍 때 몸 느낌</h2>' + (g.length ? '<table><tr><th>느낌</th><th>횟수</th><th>그날 몸무게 평균</th></tr>' + g.map(function (x) { return '<tr><td>' + FEEL[x.feel] + '</td><td>' + x.n + '</td><td>' + f1(x.kg) + 'kg</td></tr>'; }).join('') + '</table>' : '<p class="t15" style="margin:8px 0 0">클라이밍한 날 몸무게와 느낌을 같이 적으면, 같은 느낌이 3번 쌓였을 때부터 보여요.</p>') + '</section>';
+  return h + '<button class="b full" data-a="open" data-t="Ask">식단 상담하기</button><button class="b full" data-a="tab" data-n="all">전체 기록 보기</button>';
 }
 function desc(t, r) {
   if (t === 'Weights') return ['몸무게', f1(r.kg) + 'kg'];
@@ -132,15 +130,15 @@ function desc(t, r) {
 }
 function vAll() {
   var a = []; [['Weights', 'weights'], ['Meals', 'meals'], ['Workouts', 'workouts'], ['Strength', 'strength'], ['Foods', 'foods']].forEach(function (x) { S[x[1]].forEach(function (r) { a.push([x[0], r]); }); });
-  a.sort(function (x, y) { return -byDate(x[1], y[1]); }); var h = '<div class="hd"><h1>전체 기록</h1></div>', d = '';
-  a.slice(0, S.more).forEach(function (x) { if (x[1].date !== d) { h += (d ? '</section>' : '') + '<section class="card s"><h2>' + (x[1].date.slice(0, 4) !== today().slice(0, 4) ? x[1].date.slice(0, 4) + '년 ' : '') + kday(x[1].date) + '</h2>'; d = x[1].date; } var t = desc(x[0], x[1]); h += '<button class="li" data-a="open" data-t="' + x[0] + '" data-id="' + esc(x[1].id) + '"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + ' ›</span></button>'; });
-  return h + (d ? '</section>' : '<p class="t15">아직 기록이 없어요</p>') + (a.length > S.more ? '<button class="b w full" data-a="more">더 보기</button>' : '');
+  a.sort(function (x, y) { return -byDate(x[1], y[1]); }); var h = '<div class="hd"><h1>전체 기록</h1><button class="b" data-a="tab" data-n="back">돌아가기</button></div>', d = '';
+  a.slice(0, S.more).forEach(function (x) { if (x[1].date !== d) { h += (d ? '</section>' : '') + '<section class="card"><h2>' + (x[1].date.slice(0, 4) !== today().slice(0, 4) ? x[1].date.slice(0, 4) + '년 ' : '') + kday(x[1].date) + '</h2>'; d = x[1].date; } var t = desc(x[0], x[1]); h += '<button class="li" data-a="open" data-t="' + x[0] + '" data-id="' + esc(x[1].id) + '"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + ' ›</span></button>'; });
+  return h + (d ? '</section>' : '<p class="t15">아직 기록이 없어요</p>') + (a.length > S.more ? '<button class="b full" data-a="more">더 보기</button>' : '');
 }
 function draw() {
   $('nav').style.display = S.state === 'ok' ? '' : 'none';
-  if (S.state !== 'ok') { $('app').innerHTML = S.state === 'load' ? '<p class="t15" style="padding:40vh 0;text-align:center">불러오는 중…</p>' : '<section class="card s" style="margin-top:30vh"><h2>' + (S.state === 'key' ? '열쇠가 필요해요' : '불러오지 못했어요') + '</h2><p class="t15">' + (S.state === 'key' ? '받은 전용 주소로 한 번 열면 이 휴대폰에 저장돼요. 홈 화면에 추가한 뒤 이 화면이 나오면 아래에 열쇠를 붙여 넣어 주세요.' : esc(S.err)) + '</p>' + (S.state === 'key' ? '<input class="fld" id="key" type="password" autocomplete="off" aria-label="열쇠"><button class="b full" data-a="key">저장</button>' : '<button class="b full" data-a="reload">다시 불러오기</button>') + '</section>'; return; }
+  if (S.state !== 'ok') { $('app').innerHTML = S.state === 'load' ? '<p class="t15" style="padding:40vh 0;text-align:center">불러오는 중…</p>' : '<section class="card" style="margin-top:30vh"><h2>' + (S.state === 'key' ? '열쇠가 필요해요' : '불러오지 못했어요') + '</h2><p class="t15">' + (S.state === 'key' ? '받은 전용 주소로 한 번 열면 이 휴대폰에 저장돼요. 홈 화면에 추가한 뒤 이 화면이 나오면 아래에 열쇠를 붙여 넣어 주세요.' : esc(S.err)) + '</p>' + (S.state === 'key' ? '<input class="fld" id="key" type="password" autocomplete="off" aria-label="열쇠"><button class="b y full" data-a="key">저장</button>' : '<button class="b y full" data-a="reload">다시 불러오기</button>') + '</section>'; return; }
   $('app').innerHTML = S.tab === 'today' ? vToday() : S.tab === 'back' ? vBack() : vAll();
-  $('nav').innerHTML = [['today', '오늘'], ['back', '돌아보기'], ['all', '전체 기록']].map(function (x) { return '<button data-a="tab" data-n="' + x[0] + '" class="' + (S.tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
+  $('nav').innerHTML = [['today', '오늘'], ['back', '돌아보기']].map(function (x) { return '<button data-a="tab" data-n="' + x[0] + '" class="' + (S.tab === x[0] || (S.tab === 'all' && x[0] === 'back') ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
   document.querySelectorAll('[data-ph]').forEach(function (el) { getPhoto(el.dataset.ph).then(function (u) { if (el.isConnected) el.outerHTML = '<img class="pic" alt="" src="' + u + '">'; }).catch(function () {}); });
 }
 function getPhoto(id) { return S.photos[id] ? Promise.resolve(S.photos[id]) : call('photoData', id).then(function (u) { return S.photos[id] = u; }); }
@@ -162,7 +160,7 @@ function form() {
   if (!F) return; var v = F.v, h = '', title = { Weights: '몸무게', Meals: '끼니', Workouts: '운동', Strength: '힘 기록', Foods: '내 음식', Ask: '식단 상담' }[F.t];
   if (F.t === 'Weights') h = inp('kg', '몸무게 (kg)', 'decimal', '예: 57.4');
   if (F.t === 'Meals') { var u = v.photo ? 'data:image/jpeg;base64,' + v.photo : v.removePhoto ? '' : S.photos[v.photoId];
-    h = seg('slot', SLOT.map(function (s) { return [s, s]; })) + '<button class="photo" data-a="photo">' + (u ? '<img alt="고른 사진" src="' + u + '">' : v.photoId && !v.removePhoto ? '사진 불러오는 중…' : '+ 사진 찍기 · 고르기') + '</button>' + (u ? '<button class="b w" data-a="nophoto" style="margin-top:8px">사진 빼기</button>' : '') + inp('text', '먹은 것과 양', 'text', '예: 닭가슴살 150g, 밥 반 공기') + '<div class="est" id="est">' + est() + '</div>'; }
+    h = seg('slot', SLOT.map(function (s) { return [s, s]; })) + '<textarea class="fld" rows="2" data-k="text" aria-label="먹은 것과 양" placeholder="예: 닭가슴살 150g, 밥 반 공기">' + esc(v.text) + '</textarea><div class="row"><button class="photo" data-a="photo">' + (u ? '<img alt="고른 사진" src="' + u + '">사진 바꾸기' : v.photoId && !v.removePhoto ? '사진 불러오는 중…' : '사진 붙이기') + '</button>' + (u ? '<button class="tx" data-a="nophoto">사진 빼기</button>' : '') + '</div><div class="est" id="est">' + est() + '</div>'; }
   if (F.t === 'Workouts') { h = seg('type', [['run', '러닝'], ['climb', '클라이밍'], ['bar', '철봉']]);
     if (v.type === 'run') h += inp('km', '거리 (km)') + inp('minutes', '시간 (분, 안 적어도 돼요)', 'numeric');
     if (v.type === 'climb') h += inp('minutes', '시간 (분, 안 적어도 돼요)', 'numeric') + '<label>몸 느낌</label>' + seg('feel', [['light', '가벼움'], ['normal', '보통'], ['heavy', '무거움']]);
@@ -170,9 +168,9 @@ function form() {
   if (F.t === 'Strength') h = seg('kind', [['pullmax', '풀업 최대'], ['inbody', '인바디']]) + (v.kind === 'pullmax' ? inp('reps', '한 번에 최대 몇 개', 'numeric') : inp('muscle', '골격근량 (kg)') + inp('fatPct', '체지방률 (%, 안 적어도 돼요)'));
   if (F.t === 'Foods') h = inp('name', '음식 이름', 'text', '예: 그릭요거트') + '<p class="t15" style="margin:12px 0 0">한 번 먹는 양(1개·1봉·1컵)에 든 값을 포장지에서 옮겨 주세요.</p><div class="two"><div>' + inp('p', '단백질 (g)') + '</div><div>' + inp('c', '탄수화물 (g)') + '</div><div>' + inp('f', '지방 (g)') + '</div><div>' + inp('g', '그 양의 무게 (g, 선택)') + '</div></div>';
   if (F.t === 'Ask') h = seg('q', [['순서', '먹는 순서'], ['양', '양'], ['한주', '지난 7일']]) + '<label>더 물어볼 것<textarea class="fld" rows="2" data-k="extra" placeholder="예: 오늘 저녁 클라이밍 가기 전이야">' + esc(v.extra) + '</textarea></label>' + (askPhotos().length ? '<button class="ck ' + (v.photo ? 'on' : '') + '" data-a="mark" data-k="photo"><i>' + (v.photo ? '✓' : '') + '</i>이날 끼니 사진도 같이</button>' : '') + '<p class="t15">최근 7일 기록과 질문을 묶어 드려요. 공유 창에서 Claude를 고르면 되고, 고르기 전에는 어디에도 보내지 않아요.</p>';
-  else if (F.t !== 'Foods') h += '<label>날짜<input class="fld" type="date" data-k="date" max="' + today() + '" value="' + esc(v.date) + '"></label>';
-  h = '<div class="row"><h2>' + title + (F.t === 'Ask' ? '' : F.edit ? ' 고치기' : ' 적기') + '</h2><button class="b w" data-a="close">닫기</button></div>' + h + '<div class="err" role="alert">' + esc(F.err) + '</div>';
-  h += F.t === 'Ask' ? '<button class="b full" data-a="share">Claude로 보내기</button><button class="b w full" data-a="copy">글만 복사하기</button>' : '<button class="b full keep" data-a="save"' + (F.busy ? ' disabled' : '') + '>' + (F.busy ? '저장하는 중…' : F.err ? '다시 저장' : '저장') + '</button>' + (F.edit ? '<button class="b w full" data-a="del"' + (F.busy ? ' disabled' : '') + '>' + (F.del ? '한 번 더 누르면 지워져요' : '지우기') + '</button>' : '');
+  else if (F.t !== 'Foods' && (F.t !== 'Meals' || F.edit)) h += '<label>날짜<input class="fld" type="date" data-k="date" max="' + today() + '" value="' + esc(v.date) + '"></label>';
+  h = '<div class="row"><h2>' + title + (F.t === 'Ask' ? '' : F.edit ? ' 고치기' : ' 적기') + (F.t === 'Meals' && v.date !== today() ? ' <span class="t12">' + kday(v.date) + '</span>' : '') + '</h2><button class="b" data-a="close">닫기</button></div>' + h + '<div class="err" role="alert">' + esc(F.err) + '</div>';
+  h += F.t === 'Ask' ? '<button class="b y full" data-a="share">Claude로 보내기</button><button class="b full" data-a="copy">글만 복사하기</button>' : '<button class="b y full keep" data-a="save"' + (F.busy ? ' disabled' : '') + '>' + (F.busy ? '저장하는 중…' : F.err ? '다시 저장' : '저장') + '</button>' + (F.edit ? '<button class="b full" data-a="del"' + (F.busy ? ' disabled' : '') + '>' + (F.del ? '한 번 더 누르면 지워져요' : '지우기') + '</button>' : '');
   $('panel').innerHTML = h;
 }
 function save() {
@@ -185,7 +183,7 @@ function save() {
     S[k] = S[k].filter(function (x) { return x.id !== r.id && x.id !== v.id && !(k === 'weights' && x.date === r.date); }).concat(r).sort(byDate); if (k === 'foods') Plan.setMine(S.foods);
     if (v.photo && r.photoId) S.photos[r.photoId] = 'data:image/jpeg;base64,' + v.photo;
     f.busy = false; S.menu = 0; close_(); toast('저장했어요');
-    if (k === 'meals' && $('next')) $('next').scrollIntoView({ block: 'start' });
+    if (k === 'meals' && S.tab === 'today') scrollTo(0, 0);
   }).catch(function (e) { f.busy = false; f.err = '저장하지 못했어요. ' + e.message; form(); });
 }
 function del() {
@@ -219,7 +217,7 @@ function share() {
 /* ---------- 누르기 ---------- */
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-a]'); if (!b) return; var x = b.dataset, a = x.a;
-  if (a === 'tab') { S.tab = x.n; draw(); scrollTo(0, 0); }
+  if (a === 'tab') { S.tab = x.n; S.day = today(); draw(); scrollTo(0, 0); }
   if (a === 'day') { S.day = Calc.addDays(S.day, +x.n); if (S.day > today()) S.day = today(); draw(); }
   if (a === 'range') { S.range = +x.n; draw(); }
   if (a === 'more') { S.more += 60; draw(); }
@@ -227,7 +225,6 @@ document.addEventListener('click', function (e) {
   if (a === 'key') { var k = $('key').value.trim(), m = /t=([^&]+)/.exec(k); TOKEN = m ? decodeURIComponent(m[1]) : k; localStorage.setItem('mw_token', TOKEN); S.state = 'load'; draw(); load(); }
   if (a === 'open') open_(x.t, x.id, x.slot ? { slot: x.slot } : x.type ? { type: x.type } : x.name ? { name: x.name } : {});
   if (a === 'menu') { S.menu++; draw(); }
-  if (a === 'active') { if (S.workouts.some(function (w) { return w.date === S.day && w.type !== 'bar'; })) toast('오늘 운동 기록이 있어서 운동하는 날로 계산해요'); else { if (active()) localStorage.removeItem('mw_active'); else localStorage.setItem('mw_active', S.day); draw(); } }
   if (a === 'close') close_();
   if (!F || F.busy) return;
   if (a === 'set') { F.v[x.k] = x.n; form(); }
