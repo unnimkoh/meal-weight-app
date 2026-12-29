@@ -84,8 +84,8 @@ function est() {
 }
 /* 첫 화면: 오늘 먹은 양 → 다음 끼니 → 먹은 것 */
 function vToday() {
-  var d = S.day, now = d === today(), a = Calc.avg7(S.weights, d), w = S.weights.filter(function (x) { return x.date === d; })[0], last = Calc.between(S.weights, Calc.addDays(d, -6), d).pop(), v = a == null ? last && +last.kg : a, p = dayPlan(d);
-  var h = '<div class="hd"><div class="day"><button data-a="day" data-n="-1" aria-label="하루 전">‹</button>' + kday(d) + '<button data-a="day" data-n="1" aria-label="다음 날"' + (now ? ' disabled' : '') + '>›</button></div><button class="kg" data-a="open" data-t="Weights"' + (w ? ' data-id="' + esc(w.id) + '"' : '') + ' aria-label="몸무게 ' + (w ? '고치기' : '적기') + '">' + (v ? '<span>' + f1(v) + 'kg<small>' + gap(v) + '</small></span>' : '<span>몸무게 적기</span>') + (w ? '' : '<i>+</i>') + '</button></div>';
+  var d = S.day, now = d === today(), w = S.weights.filter(function (x) { return x.date === d; })[0], last = Calc.between(S.weights, Calc.addDays(d, -6), d).pop(), v = last && +last.kg, p = dayPlan(d);
+  var h = '<div class="hd"><div class="day"><button data-a="day" data-n="-1" aria-label="하루 전">‹</button>' + kday(d) + '<button data-a="day" data-n="1" aria-label="다음 날"' + (now ? ' disabled' : '') + '>›</button></div><button class="kg" data-a="open" data-t="Weights"' + (w ? ' data-id="' + esc(w.id) + '"' : '') + ' aria-label="몸무게 ' + (w ? '고치기' : '적기') + '">' + (v ? '<span>' + f1(v) + 'kg<small>' + (w ? gap(v) : sday(last.date) + '에 잰 값') + '</small></span>' : '<span>몸무게 적기</span>') + (w ? '' : '<i>+</i>') + '</button></div>';
   if (!p) return h + '<h1 style="margin-top:20vh">몸무게를 먼저 적어 주세요</h1><p class="t15 g">몸무게로 하루 권장량을 계산해요.</p><button class="b y full" data-a="open" data-t="Weights">몸무게 적기</button>';
   var ms = S.meals.filter(function (m) { return m.date === d; }).sort(function (x, y) { return SLOT.indexOf(x.slot) - SLOT.indexOf(y.slot); }), n = Plan.next(p, ms, new Date(Date.now() + 324e5).getUTCHours()), miss = [], has = function (s) { return ms.some(function (m) { return m.slot === s; }); };
   ms.forEach(function (m) { Plan.meal(m).miss.forEach(function (x) { if (miss.indexOf(x.text) < 0) miss.push(x.text); }); });
