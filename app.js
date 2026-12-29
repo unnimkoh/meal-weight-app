@@ -99,7 +99,9 @@ function vToday() {
     if (!has(s)) return s !== '간식' && (!now || n.skipped.indexOf(s) >= 0) ? '<button class="meal" data-a="open" data-t="Meals" data-slot="' + s + '"><span class="g"><b>' + s + '</b>기록이 없어요</span><span class="go">적기</span></button>' : '';
     return ms.filter(function (m) { return m.slot === s; }).map(function (m) { return '<button class="meal" data-a="open" data-t="Meals" data-id="' + esc(m.id) + '">' + pic(m) + '<span><b>' + esc(s) + '</b>' + (Plan.parse(m.text).length ? esc(m.text) : esc(m.text) + ' <span class="g">이름과 양을 적으면 더해져요</span>') + '</span><span class="go">고치기</span></button>'; }).join('');
   }).join('');
-  return h + '</section>';
+  h += '</section>';
+  if (now) h += '<section class="card" id="wt"><h2>몸무게 최근 4주</h2><div class="t12" style="margin:4px 0 10px">점은 그날 값, 선은 7일 평균 (kg)</div>' + chart(Calc.addDays(d, -27), d, 130, '#F4C13D') + '</section>';
+  return h;
 }
 function week() {
   return '<section class="card"><div class="row"><h2>이번 주 운동</h2><button class="b" data-a="open" data-t="Workouts">운동 적기</button></div><div class="w3">' + Object.keys(GOAL).map(function (k) {
